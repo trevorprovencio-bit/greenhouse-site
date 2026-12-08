@@ -4,8 +4,13 @@ body{margin:0}
 /* No smooth scrolling: Tab jumps straight to the focused control, so its ring is on screen at once. */
 html{scroll-behavior:auto}
 
+/* Type. Headings use the display face; everything else uses the text face.
+   Londrina Solid is a stand-in for Source Material (Wabi Sabi Type Shop). Once that font is licensed and
+   loaded with @font-face, put "Source Material" first in --gh-display and nothing else needs to change. */
+:root{--gh-display:"Londrina Solid","Arial Narrow",Impact,sans-serif;--gh-text:Karla,Arial,Helvetica,sans-serif}
+
 /* Skip link: hidden until the first Tab, then shown over the header */
-.gh-skip{position:absolute;left:16px;top:-200px;z-index:100;display:inline-flex;align-items:center;min-height:48px;padding:0 20px;background:#1C4A46;color:#FFFFFF;font-family:Barlow,Arial,sans-serif;font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase;text-decoration:none}
+.gh-skip{position:absolute;left:16px;top:-200px;z-index:100;display:inline-flex;align-items:center;min-height:48px;padding:0 20px;background:#1C4A46;color:#FFFFFF;font-family: var(--gh-text);font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase;text-decoration:none}
 .gh-skip:focus{top:18px;color:#FFFFFF}
 
 /* Phone heading scale: each level sits below the one above (h1 stays at its own size, 40px and up) */
@@ -125,13 +130,13 @@ input[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:#F03B1F !i
 .gh-work{border-top:1px solid #1C4A46}
 .gh-work__head{max-width:1280px;margin:0 auto;padding:96px 40px 48px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:24px 48px}
 .gh-work__intro{display:flex;flex-direction:column;gap:14px;max-width:640px}
-.gh-work__h{margin:0;font-family:Italiana,Georgia,serif;font-weight:400;font-size:52px;line-height:1.05}
+.gh-work__h{margin:0;font-family: var(--gh-display);font-weight:400;font-size:52px;line-height:1.05}
 .gh-work__p{margin:0;font-size:17px;line-height:28px;color:#393536}
 .gh-work__grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .gh-work__grid li{position:relative;aspect-ratio:1 / 1;overflow:hidden;background:#E0E0E0}
 .gh-work__grid img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s cubic-bezier(.16,1,.3,1)}
 .gh-work__grid li:hover img{transform:scale(1.03)}
-.gh-work__who{position:absolute;left:12px;bottom:12px;padding:7px 10px;background:#F2F0ED;color:#1C4A46;font-family:Barlow,Arial,sans-serif;font-weight:600;font-size:13px;line-height:1;letter-spacing:.14em;text-transform:uppercase}
+.gh-work__who{position:absolute;left:12px;bottom:12px;padding:7px 10px;background:#F2F0ED;color:#1C4A46;font-family: var(--gh-text);font-weight:600;font-size:13px;line-height:1;letter-spacing:.14em;text-transform:uppercase}
 @media (max-width: 640px){
   .gh-work__head{padding:72px 40px 32px}
   .gh-work__head .gh-btn{flex:1 1 auto}
@@ -144,14 +149,14 @@ input[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:#F03B1F !i
 .gh-visit{background:#ECCCC4;color:#1C4A46}
 .gh-visit :focus-visible{outline-color:#1C4A46}
 .gh-visit__in{max-width:1280px;margin:0 auto;padding:96px 40px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:48px 96px;align-items:start}
-.gh-visit__label{margin:0;font-family:Barlow,Arial,sans-serif;font-weight:600;font-size:13px;letter-spacing:.16em;text-transform:uppercase}
-.gh-visit__addr{margin:18px 0 0;font-family:Italiana,Georgia,serif;font-weight:400;font-size:clamp(44px,5vw,64px);line-height:1}
-.gh-visit__area{margin:14px 0 0;font-family:Italiana,Georgia,serif;font-size:28px;line-height:1.2}
+.gh-visit__label{margin:0;font-family: var(--gh-text);font-weight:600;font-size:13px;letter-spacing:.16em;text-transform:uppercase}
+.gh-visit__addr{margin:18px 0 0;font-family: var(--gh-display);font-weight:400;font-size:clamp(44px,5vw,64px);line-height:1}
+.gh-visit__area{margin:14px 0 0;font-family: var(--gh-display);font-size:28px;line-height:1.2}
 .gh-visit__btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:36px}
 .gh-visit__list{margin:0;border-bottom:1px solid #1C4A46}
 .gh-visit__row{display:grid;grid-template-columns:140px minmax(0,1fr);gap:16px;padding:9px 0;border-top:1px solid #1C4A46}
 .gh-visit__row dt,.gh-visit__row dd{display:flex;align-items:center;min-height:44px}
-.gh-visit__row dt{font-family:Barlow,Arial,sans-serif;font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+.gh-visit__row dt{font-family: var(--gh-text);font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
 .gh-visit__row dd{margin:0;font-size:17px;line-height:26px;color:#393536}
 .gh-visit__row dd a{display:inline-flex;align-items:center;min-height:44px;color:#1C4A46;text-decoration-thickness:1px;text-underline-offset:4px}
 .gh-visit__row dd a:hover{color:#393536}

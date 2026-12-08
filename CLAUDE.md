@@ -12,13 +12,13 @@ A static site, with no framework and no build step. The pages came from design c
   - blush `#ECCCC4`
   - mist `#E0E0E0`
   - white
-- **Fonts:**
-  - Italiana for display headings
-  - Barlow 600 for uppercase labels and buttons
-  - Arimo for body text
-  - DIN Pro and Trade Gothic are under consideration, but there is no web license yet. Don't add those font files.
+- **Fonts:** set once as variables at the top of `css/site.css`, and used everywhere through `var(--gh-display)` and `var(--gh-text)`.
+  - Display headings (`--gh-display`): Source Material from Wabi Sabi Type Shop is the chosen face. Londrina Solid stands in until it is licensed.
+  - Labels, buttons and body text (`--gh-text`): Karla. Labels and buttons use weight 600, uppercase.
+  - Source Material's license forbids putting the font file in a public GitHub repo. Don't commit it while this repo is public.
+  - DIN Pro and Trade Gothic were considered earlier and have no web license. Don't add those font files.
 - **Buttons:**
-  - Base: min-height 48px; Barlow 600 at 13px; letter-spacing 0.14em; uppercase.
+  - Base: min-height 48px; the text face at weight 600 and 13px; letter-spacing 0.14em; uppercase.
   - Primary: forest fill.
   - Outline: forest border, 1.5px.
   - On dark backgrounds: lime fill with charcoal text, or a white outline.
