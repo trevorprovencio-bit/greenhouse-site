@@ -8,6 +8,10 @@ html{scroll-behavior:auto}
    Londrina Solid is a stand-in for Source Material (Wabi Sabi Type Shop). Once that font is licensed and
    loaded with @font-face, put "Source Material" first in --gh-display and nothing else needs to change. */
 :root{--gh-display:"Londrina Solid","Arial Narrow",Impact,sans-serif;--gh-text:Karla,Arial,Helvetica,sans-serif}
+/* Headlines are set in capitals: everything in the display face (most of it is inline), plus the classes below.
+   Pull quotes and FAQ questions stay in sentence case, because long sentences are hard to read in capitals. */
+[style*="--gh-display"],.gh-work__h,.gh-visit__addr,.gh-visit__area{text-transform:uppercase;letter-spacing:.02em}
+blockquote[style*="--gh-display"],blockquote [style*="--gh-display"],summary[style*="--gh-display"]{text-transform:none;letter-spacing:normal}
 
 /* Skip link: hidden until the first Tab, then shown over the header */
 .gh-skip{position:absolute;left:16px;top:-200px;z-index:100;display:inline-flex;align-items:center;min-height:48px;padding:0 20px;background:#1C4A46;color:#FFFFFF;font-family: var(--gh-text);font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase;text-decoration:none}

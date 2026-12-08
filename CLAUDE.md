@@ -13,7 +13,7 @@ A static site, with no framework and no build step. The pages came from design c
   - mist `#E0E0E0`
   - white
 - **Fonts:** set once as variables at the top of `css/site.css`, and used everywhere through `var(--gh-display)` and `var(--gh-text)`.
-  - Display headings (`--gh-display`): Source Material from Wabi Sabi Type Shop is the chosen face. Londrina Solid stands in until it is licensed.
+  - Display headings (`--gh-display`): Source Material from Wabi Sabi Type Shop is the chosen face. Londrina Solid stands in until it is licensed. Headlines are set in capitals by a rule at the top of `css/site.css`; pull quotes and FAQ questions stay in sentence case.
   - Labels, buttons and body text (`--gh-text`): Karla. Labels and buttons use weight 600, uppercase.
   - Source Material's license forbids putting the font file in a public GitHub repo. Don't commit it while this repo is public.
   - DIN Pro and Trade Gothic were considered earlier and have no web license. Don't add those font files.

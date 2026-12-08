@@ -21,7 +21,7 @@ html.ghb-open{overflow:hidden}
 .ghb-brand img{height:34px;width:auto;display:block}
 .ghb-close{justify-self:end;appearance:none;background:none;border:0;min-height:44px;padding:0;display:inline-flex;align-items:center;gap:10px;cursor:pointer;color:var(--forest);font:600 13px/1 var(--label);letter-spacing:.14em;text-transform:uppercase}
 .ghb-body{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;padding:0 28px 40px}
-.ghb h2,.ghb h3,.ghb h4{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance;color:var(--forest)}
+.ghb h2,.ghb h3,.ghb h4{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance;color:var(--forest);text-transform:uppercase;letter-spacing:.02em}
 .ghb h2{font-size:clamp(32px,4.2vw,44px);line-height:1.05}
 .ghb h3{font-size:24px;line-height:1.15}
 .ghb p{margin:0;text-wrap:pretty}
@@ -45,7 +45,7 @@ html.ghb-open{overflow:hidden}
 .ghb .ask{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:0 0 20px;border-bottom:1px solid var(--forest)}
 .ghb .menu{display:flex;flex-direction:column;border-top:1px solid var(--forest)}
 .ghb .menu button{appearance:none;background:none;border:0;border-bottom:1px solid var(--forest);text-align:left;cursor:pointer;font:inherit;color:inherit;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 24px;padding:16px 0}
-.ghb .menu .t{font-family:var(--display);font-size:28px;line-height:1.1}
+.ghb .menu .t{font-family:var(--display);font-size:28px;line-height:1.1;text-transform:uppercase;letter-spacing:.02em}
 .ghb .menu .d{grid-column:1;font-size:15px;line-height:24px;color:var(--charcoal)}
 .ghb .menu .go{grid-column:2;grid-row:1 / span 2;font:600 13px/1 var(--label);letter-spacing:.14em;text-transform:uppercase;display:inline-flex;align-items:center;gap:10px}
 .ghb .menu .go svg{transition:transform .25s cubic-bezier(.2,.7,.2,1)}
