@@ -11,7 +11,7 @@
   var SETTINGS = {depHair:DEPOSITS.hair, depTattoo:DEPOSITS.tattoo, cancelHrs:24, leadMins:120, daysAhead:14, remindHrs:48, closures:[], paused:{}, pay:{},
     confirm:"Hi {name}, you’re booked with {artist} at Greenhouse: {service}, {day} at {time}. We’re at 15 Zillicoa St. Reply to this text if anything changes.",
     reminder:"Hi {name}, a reminder that you’re seeing {artist} at Greenhouse on {day} at {time}. Need to move it? Reply at least {cancel} hours ahead to keep your {deposit} deposit."};
-  var STORE = "gh-booking-prototype-v3";
+  var STORE = "gh-booking-prototype-v4";
   var DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   var DOW_LONG = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
   var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -93,8 +93,13 @@
 
   /* ---------- state ---------- */
   var state;
-  function fresh(){ return {hours: JSON.parse(JSON.stringify(DEFAULT_HOURS)), bookings: [], blocks: [], cancelled: [], settings: JSON.parse(JSON.stringify(SETTINGS))}; }
+  function fresh(){ return {hours: JSON.parse(JSON.stringify(DEFAULT_HOURS)), me: "dre", bookings: [], blocks: [], cancelled: [], settings: JSON.parse(JSON.stringify(SETTINGS))}; }
   function S(){ return state.settings; }
+  /* Who is signed in: "" is a client, otherwise an artist key. Dre and Chuck are the owners. */
+  var OWNERS = ["dre","chuck"];
+  function me(){ return state.me || ""; }
+  function isOwner(){ return OWNERS.indexOf(me()) >= 0; }
+  function canSee(artist){ return isOwner() || me() === artist; }
   function closed(day){ return S().closures.indexOf(day) >= 0; }
   function load(){
     try { var s = JSON.parse(localStorage.getItem(STORE));
@@ -269,6 +274,7 @@
     else if (act === "back"){ if (pick.step === 3){ pick.day = pick.start = null; } go(pick.step - 1); }
     else if (act === "pay"){ confirmBooking(); }
     else if (act === "again"){ pick = {step:0}; renderBook(true); }
+    else if (act === "see" && !canSee(pick.booked.artist)){ toast("Sign in as " + ARTISTS[pick.booked.artist].short + ", Dre or Chuck to see their calendar."); }
     else if (act === "see"){ cal.artist = pick.booked.artist; cal.date = parse(pick.booked.day); if (cal.mode === "shop") cal.mode = "week"; cal.flash = pick.booked.id; showView("cal"); }
   }
   function onDetails(e){
@@ -321,6 +327,8 @@
   function timeOptions(sel){ var o = ""; for (var t = 420; t <= 1320; t += 30) o += '<option value="'+t+'"'+(t === sel ? " selected" : "")+'>'+time(t)+'</option>'; return o; }
 
   function renderCal(){
+    var owner = isOwner();
+    if (!owner){ cal.artist = me(); if (cal.mode === "shop") cal.mode = "week"; }
     var a = ARTISTS[cal.artist], tdy = ymd(today()), cols = columns(), range = gridRange(cols), lo = range[0], hi = range[1];
     var height = (hi - lo) / 30 * ROW, total = 0, label, title;
     apptIndex = {};
@@ -378,9 +386,10 @@
     function opts(list){ return list.map(function(k){ return '<option value="'+k+'"'+(k === cal.artist ? " selected" : "")+'>'+esc(ARTISTS[k].name)+'</option>'; }).join(""); }
 
     $("sp-cal").innerHTML =
-      '<div class="sp-calhead"><div class="who"><label class="sp-label" for="sp-who">Calendar for</label><select id="sp-who">' +
-        GROUPS.map(function(g){ return '<optgroup label="'+(g.key === "hair" ? "Hair" : "Tattoo")+'">'+opts(g.list)+'</optgroup>'; }).join("") + '</select></div>' +
-        '<div class="sp-seg" role="group" aria-label="Calendar view">'+seg("day", "Day")+seg("week", "Week")+seg("shop", "Whole shop")+'</div></div>' +
+      '<div class="sp-calhead"><div class="who">' + (owner ? '<label class="sp-label" for="sp-who">Calendar for</label><select id="sp-who">' +
+        GROUPS.map(function(g){ return '<optgroup label="'+(g.key === "hair" ? "Hair" : "Tattoo")+'">'+opts(g.list)+'</optgroup>'; }).join("") + '</select>'
+        : '<span class="sp-label">Your calendar</span><p class="sp-small">Signed in as '+esc(a.name)+'. You can see and change your own calendar and hours, and no one else’s.</p>') + '</div>' +
+        '<div class="sp-seg" role="group" aria-label="Calendar view">'+seg("day", "Day")+seg("week", "Week")+(owner ? seg("shop", "Whole shop") : "")+'</div></div>' +
       '<div class="sp-caltitle"><div><h1>'+esc(title)+'</h1><p class="sp-small">'+total+(total === 1 ? " appointment" : " appointments")+(cal.mode === "week" ? " this week" : " this day")+'. Select one for details. Click an open half hour to block it off.</p></div>' +
         '<div class="sp-weeknav"><button type="button" class="sp-icon" data-act="prev" aria-label="'+(cal.mode === "week" ? "Previous week" : "Previous day")+'">←</button><span class="range" aria-live="polite">'+esc(label)+'</span>' +
         '<button type="button" class="sp-icon" data-act="next" aria-label="'+(cal.mode === "week" ? "Next week" : "Next day")+'">→</button><button type="button" class="sp-btn out" data-act="today">Today</button></div></div>' +
@@ -579,11 +588,22 @@
   }
 
   /* ---------- shell ---------- */
+  function current(){ return !$("sp-cal").hidden ? "cal" : !$("sp-own").hidden ? "own" : "book"; }
   function showView(v){
-    document.querySelectorAll(".sp-tab[data-view]").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.view === v); });
+    if ((v === "cal" && !me()) || (v === "own" && !isOwner())) v = "book";
+    document.querySelectorAll(".sp-tab[data-view]").forEach(function(b){
+      b.setAttribute("aria-pressed", b.dataset.view === v);
+      if (b.dataset.view === "cal"){ b.hidden = !me(); b.textContent = isOwner() ? "Artist calendars" : "My calendar"; }
+      if (b.dataset.view === "own") b.hidden = !isOwner();
+    });
     $("sp-book").hidden = v !== "book"; $("sp-cal").hidden = v !== "cal"; $("sp-own").hidden = v !== "own";
     if (v === "cal") renderCal(); else if (v === "own") renderOwn(); else renderBook(false);
     window.scrollTo(0, 0);
+  }
+  function fillMe(){
+    function o(k){ return '<option value="'+k+'"'+(me() === k ? " selected" : "")+'>'+esc(ARTISTS[k].name)+'</option>'; }
+    $("sp-me").innerHTML = '<option value=""'+(me() ? "" : " selected")+'>No one (a client)</option><optgroup label="Owners">'+OWNERS.map(o).join("")+'</optgroup>' +
+      '<optgroup label="Artists">'+ORDER.filter(function(k){ return OWNERS.indexOf(k) < 0; }).map(o).join("")+'</optgroup>';
   }
   function init(){
     state = load();
@@ -597,10 +617,16 @@
     $("sp-own").addEventListener("input", onOwnInput);
     document.querySelectorAll(".sp-tab[data-view]").forEach(function(b){ b.addEventListener("click", function(){ showView(b.dataset.view); }); });
     $("sp-reset").addEventListener("click", function(){
-      state = fresh(); save(); pick = {step:0}; cal.date = today();
-      showView(!$("sp-cal").hidden ? "cal" : !$("sp-own").hidden ? "own" : "book"); toast("Sample data reset.");
+      var who = me(); state = fresh(); state.me = who; save(); pick = {step:0}; cal.date = today();
+      showView(current()); toast("Sample data reset.");
     });
-    renderBook(false);
+    fillMe();
+    $("sp-me").addEventListener("change", function(){
+      state.me = this.value; save(); if (me()) cal.artist = me();
+      showView(current());
+      toast(!me() ? "Viewing as a client." : isOwner() ? "Signed in as an owner: everything is open." : "Signed in as " + ARTISTS[me()].short + ": their own calendar only.");
+    });
+    showView("book");
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
