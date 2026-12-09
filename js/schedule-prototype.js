@@ -1,33 +1,45 @@
 /* Greenhouse booking prototype. Everything here is sample data running in the browser:
    no server, no payments, no messages. Bookings, blocked time and edited hours are kept in localStorage
    so the customer side and the artist calendar show the same thing.
-   Real: the stylists' names and photos, and Dre's services and prices (from hair.html).
-   Sample: every other service, all durations, all working hours, the deposit amount, and the existing appointments. */
+   Real: the artists' names and photos, Dre's services and prices (from hair.html), and the $100 tattoo deposit.
+   Sample: every other service, all durations, all working hours, the hair deposit, and the existing appointments. */
 (function(){
   "use strict";
 
-  var DEPOSIT = 50;            /* sample amount */
+  var DEPOSITS = {hair:50, tattoo:100};   /* hair is a sample amount; tattoo is the shop's real deposit */
   var LEAD_MINS = 120;         /* can't book closer than this to now */
   var DAYS_AHEAD = 14;
-  var STORE = "gh-booking-prototype-v1";
+  var STORE = "gh-booking-prototype-v2";
   var DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   var DOW_LONG = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
   var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
   var ARTISTS = {
-    dre:      {name:"Dre Donoghue", short:"Dre", role:"Founder · stylist · educator", img:"images/booking/dre.jpg", pos:"50% 22%"},
-    caitlin:  {name:"Caitlin Cimino", short:"Caitlin", role:"Curl specialist", img:"images/booking/caitlin.jpg", pos:"50% 30%"},
-    sam:      {name:"Sam Calderon Colon", short:"Sam", role:"Stylist & colorist", img:"images/booking/sam.jpg", pos:"50% 30%"},
-    marykate: {name:"Mary-Kate Hawn", short:"Mary-Kate", role:"Stylist & colorist"},
-    valerie:  {name:"Valerie Esperanza", short:"Valerie", role:"Stylist & colorist"}
+    dre:      {group:"hair", name:"Dre Donoghue", short:"Dre", role:"Founder · stylist · educator", img:"images/booking/dre.jpg", pos:"50% 22%"},
+    caitlin:  {group:"hair", name:"Caitlin Cimino", short:"Caitlin", role:"Curl specialist", img:"images/booking/caitlin.jpg", pos:"50% 30%"},
+    sam:      {group:"hair", name:"Sam Calderon Colon", short:"Sam", role:"Stylist & colorist", img:"images/booking/sam.jpg", pos:"50% 30%"},
+    marykate: {group:"hair", name:"Mary-Kate Hawn", short:"Mary-Kate", role:"Stylist & colorist"},
+    valerie:  {group:"hair", name:"Valerie Esperanza", short:"Valerie", role:"Stylist & colorist"},
+    chuck:    {group:"tattoo", name:"Chuck Donoghue", short:"Chuck", role:"Founder & tattoo artist", img:"images/booking/chuck.jpg", pos:"50% 40%"},
+    sky:      {group:"tattoo", name:"Bianca Sky Kreba", short:"Sky", role:"Tattoo artist", img:"images/booking/sky.jpg", pos:"50% 50%"},
+    lauren:   {group:"tattoo", name:"Lauren Alexandra", short:"Lauren", role:"Tattoo artist", img:"images/booking/lauren.jpg", pos:"50% 50%"},
+    floyd:    {group:"tattoo", name:"Floyd", short:"Floyd", role:"Tattoo artist", img:"images/booking/floyd.jpg", pos:"50% 50%"}
   };
-  var ORDER = ["dre","caitlin","sam","marykate","valerie"];
+  var HAIR = ["dre","caitlin","sam","marykate","valerie"], TATTOO = ["chuck","sky","lauren","floyd"];
+  var ORDER = HAIR.concat(TATTOO);
+  var GROUPS = [{key:"hair", label:"Hair · upstairs", list:HAIR}, {key:"tattoo", label:"Tattoo · downstairs", list:TATTOO}];
 
   var COLOR = [
     {id:"gloss", name:"Gloss and tone", desc:"Refresh shine and tone between color visits.", price:"from $70", mins:60, sample:true},
     {id:"partial", name:"Partial highlights", desc:"Brightness around the face and part.", price:"from $160", mins:120, sample:true},
     {id:"allover", name:"All-over color", desc:"Root to ends, single process.", price:"from $120", mins:90, sample:true},
     {id:"cut", name:"Haircut", desc:"Shape, layers or a trim.", price:"from $80", mins:60, sample:true}
+  ];
+  var TAT = [
+    {id:"consult", name:"Consultation", desc:"Talk through the idea, placement and size. No tattooing.", price:"Free", mins:30, deposit:0, sample:true},
+    {id:"small", name:"Flash or small piece", desc:"Something off the wall, or a simple design.", price:"Quoted by the artist", mins:60, sample:true},
+    {id:"half", name:"Half-day session", desc:"A medium piece, or a few hours on a larger one.", price:"Quoted by the artist", mins:180, sample:true},
+    {id:"full", name:"Full-day session", desc:"Large work: sleeves, back pieces, big color.", price:"Quoted by the artist", mins:360, sample:true}
   ];
   var SERVICES = {
     dre: [
@@ -40,7 +52,8 @@
       {id:"curlcare", name:"Curl care and style", desc:"Wash, treatment and a styling lesson.", price:"from $85", mins:60, sample:true},
       {id:"curlconsult", name:"Curl consultation", desc:"Talk through your routine and goals.", price:"$30", mins:30, sample:true}
     ],
-    sam: COLOR, marykate: COLOR, valerie: COLOR
+    sam: COLOR, marykate: COLOR, valerie: COLOR,
+    chuck: TAT, sky: TAT, lauren: TAT, floyd: TAT
   };
   /* Minutes from midnight, by day of week (0 = Sunday). Sample hours. */
   function week(days, open, close){ var h = {}; for (var d = 0; d < 7; d++) h[d] = days.indexOf(d) >= 0 ? [open, close] : null; return h; }
@@ -49,7 +62,11 @@
     caitlin: week([3,4,5,6], 600, 1080),
     sam: week([2,3,4,5], 600, 1080),
     marykate: week([2,4,5,6,0], 600, 1020),
-    valerie: week([3,4,5,6,0], 660, 1080)
+    valerie: week([3,4,5,6,0], 660, 1080),
+    chuck: week([2,3,4,5,6], 720, 1200),
+    sky: week([3,4,5,6,0], 720, 1200),
+    lauren: week([2,3,5,6], 720, 1140),
+    floyd: week([4,5,6,0], 780, 1200)
   };
   var CLIENTS = ["Maya R.","Jordan P.","Elena V.","Sasha T.","Priya N.","Hollis W.","Noor A.","Tessa B.","Camille D.","Wren K.","Imani S.","Lucía G.","Rowan F.","Ada M.","Bea L."];
 
@@ -69,12 +86,15 @@
     return function(){ h += 0x6D2B79F5; var t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function toast(msg){ var t = $("sp-toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(function(){ t.hidden = true; }, 2800); }
   function svc(artist, id){ return SERVICES[artist].filter(function(s){ return s.id === id; })[0]; }
+  function depositFor(artist, s){ return s.deposit != null ? s.deposit : DEPOSITS[ARTISTS[artist].group]; }
+  function isTattoo(artist){ return ARTISTS[artist].group === "tattoo"; }
 
   /* ---------- state ---------- */
   var state;
   function fresh(){ return {hours: JSON.parse(JSON.stringify(DEFAULT_HOURS)), bookings: [], blocks: [], cancelled: []}; }
   function load(){
-    try { var s = JSON.parse(localStorage.getItem(STORE)); if (s && s.hours && s.bookings && s.blocks && s.cancelled) return s; } catch (e) {}
+    try { var s = JSON.parse(localStorage.getItem(STORE));
+      if (s && s.hours && s.bookings && s.blocks && s.cancelled && ORDER.every(function(k){ return s.hours[k]; })) return s; } catch (e) {}
     return fresh();
   }
   function save(){ try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
@@ -125,7 +145,7 @@
   }
 
   /* ---------- customer flow ---------- */
-  var STEPS = ["Stylist","Service","Time","Your details","Deposit","Confirmed"];
+  var STEPS = ["Artist","Service","Time","Your details","Deposit","Confirmed"];
   var pick = {step:0};
 
   function photo(a){
@@ -139,36 +159,36 @@
   }
   function summary(){
     var rows = [];
-    if (pick.artist) rows.push(["Stylist", ARTISTS[pick.artist].name]);
+    if (pick.artist) rows.push([isTattoo(pick.artist) ? "Artist" : "Stylist", ARTISTS[pick.artist].name]);
     if (pick.service){ var s = svc(pick.artist, pick.service); rows.push(["Service", s.name], ["Length", dur(s.mins)], ["Price", s.price]); }
     if (pick.day != null && pick.start != null) rows.push(["When", longDate(pick.day) + " at " + time(pick.start)]);
-    if (pick.step >= 4) rows.push(["Deposit", "$" + DEPOSIT + (pick.step === 5 ? " paid" : " due now")]);
+    if (pick.step >= 4){ var dep = depositFor(pick.artist, svc(pick.artist, pick.service)); rows.push(["Deposit", dep ? "$" + dep + (pick.step === 5 ? " paid" : " due now") : "None"]); }
     return '<aside class="sp-summary" aria-label="Your appointment"><h2>Your appointment</h2>' +
       (rows.length ? '<dl>' + rows.map(function(r){ return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>'; }).join("") + '</dl>'
-                   : '<p class="empty">Pick a stylist to start.</p>') +
+                   : '<p class="empty">Pick an artist to start.</p>') +
       '<p class="sp-small" style="color:#fff;opacity:.8">15 Zillicoa St · Montford · Asheville</p></aside>';
   }
   function back(label){ return '<button class="sp-back" type="button" data-act="back">← '+esc(label)+'</button>'; }
 
   var views = [
-    function(){ /* stylist */
-      return '<h1>Book hair at Greenhouse</h1><p class="lead">Pick your stylist. You’ll see their real open times and book in a few taps.</p>' +
-        '<div class="sp-people">' + ORDER.map(function(k){
-          var a = ARTISTS[k], n = nextOpen(k);
-          return '<button type="button" class="sp-person" data-act="artist" data-id="'+k+'">'+photo(a)+
-            '<span class="name">'+esc(a.name)+'</span><span class="role">'+esc(a.role)+'</span>'+
-            '<span class="next">'+(n ? "Next open: " + esc(DOW[parse(n.day).getDay()] + " " + MON[parse(n.day).getMonth()] + " " + parse(n.day).getDate() + ", " + time(n.start)) : "No openings in the next two weeks")+'</span></button>';
-        }).join("") + '</div>' +
-        '<p class="sp-small">Tattoos would keep the request form in this version, since most need a conversation and a quote first.</p>';
+    function(){ /* artist */
+      function cardFor(k){
+        var a = ARTISTS[k], n = nextOpen(k);
+        return '<button type="button" class="sp-person" data-act="artist" data-id="'+k+'">'+photo(a)+
+          '<span class="name">'+esc(a.name)+'</span><span class="role">'+esc(a.role)+'</span>'+
+          '<span class="next">'+(n ? "Next open: " + esc(DOW[parse(n.day).getDay()] + " " + MON[parse(n.day).getMonth()] + " " + parse(n.day).getDate() + ", " + time(n.start)) : "No openings in the next two weeks")+'</span></button>';
+      }
+      return '<h1>Book at Greenhouse</h1><p class="lead">Pick who you’d like to see. You’ll get their real open times and book in a few taps.</p>' +
+        GROUPS.map(function(g){ return '<h2>'+esc(g.label)+'</h2><div class="sp-people">'+g.list.map(cardFor).join("")+'</div>'; }).join("");
     },
     function(){ /* service */
       var a = ARTISTS[pick.artist], anySample = SERVICES[pick.artist].some(function(s){ return s.sample; });
-      return back("Stylists") + '<h1>What would you like with '+esc(a.short)+'?</h1>' +
+      return back("Artists") + '<h1>What would you like with '+esc(a.short)+'?</h1>' +
         '<div class="sp-list">' + SERVICES[pick.artist].map(function(s){
           return '<button type="button" class="sp-svc" data-act="service" data-id="'+s.id+'"><span class="t">'+esc(s.name)+'</span>'+
             '<span class="d">'+esc(s.desc)+'</span><span class="p">'+esc(s.price)+'<small>'+esc(dur(s.mins))+'</small></span></button>';
         }).join("") + '</div>' +
-        '<p class="sp-small">'+(anySample ? "These services and prices are placeholders. " : "Services and prices are from the hair page. ")+'Appointment lengths are placeholders. Each stylist would set their own menu.</p>';
+        '<p class="sp-small">'+(anySample ? "These services and prices are placeholders. " : "Services and prices are from the hair page. ")+'Appointment lengths are placeholders. Each artist would set their own menu.</p>';
     },
     function(){ /* time */
       var s = svc(pick.artist, pick.service), a = ARTISTS[pick.artist];
@@ -187,27 +207,35 @@
             '<span class="dow">'+DOW[dt.getDay()]+'</span><span class="num">'+dt.getDate()+'</span><span class="open">'+(d.open.length ? d.open.length + " open" : d.works ? "Full" : "Off")+'</span></button>';
         }).join("") + '</div>' +
         (cur ? '<h2>'+esc(longDate(cur.day))+'</h2>' + group("Morning", am) + group("Afternoon", pm)
-             : '<p class="lead">'+esc(a.short)+' has no openings in the next two weeks. Try another stylist, or text the shop at (828) 606-9873.</p>') +
+             : '<p class="lead">'+esc(a.short)+' has no openings in the next two weeks. Try another artist, or text the shop at (828) 606-9873.</p>') +
         '<p class="sp-small">Only times long enough for a '+esc(dur(s.mins))+' appointment are shown.</p>';
     },
     function(){ /* details */
-      var c = pick.client || {};
-      return back("Times") + '<h1>Your details</h1><p class="lead">So '+esc(ARTISTS[pick.artist].short)+' knows who’s coming, and where to send the confirmation.</p>' +
+      var c = pick.client || {}, a = ARTISTS[pick.artist], tat = isTattoo(pick.artist);
+      return back("Times") + '<h1>Your details</h1><p class="lead">So '+esc(a.short)+' knows who’s coming, and where to send the confirmation.</p>' +
         '<form class="sp-form" id="sp-details" novalidate>' +
         '<div class="sp-field"><label for="sp-name">Your name</label><input id="sp-name" type="text" autocomplete="name" value="'+esc(c.name)+'"></div>' +
         '<div class="sp-field"><label for="sp-phone">Mobile number</label><input id="sp-phone" type="tel" autocomplete="tel" value="'+esc(c.phone)+'"></div>' +
         '<div class="sp-field full"><label for="sp-email">Email</label><input id="sp-email" type="email" autocomplete="email" value="'+esc(c.email)+'"></div>' +
-        '<div class="sp-field full"><label for="sp-notes">Anything '+esc(ARTISTS[pick.artist].short)+' should know? (optional)</label><textarea id="sp-notes">'+esc(c.notes)+'</textarea></div>' +
+        (tat ? '<div class="sp-field full"><label for="sp-notes">The idea</label><textarea id="sp-notes" placeholder="Subject, style, and anything that matters to you about it.">'+esc(c.notes)+'</textarea></div>' +
+               '<div class="sp-field"><label for="sp-place">Placement</label><input id="sp-place" type="text" placeholder="Forearm, calf, ribs…" value="'+esc(c.placement)+'"></div>' +
+               '<div class="sp-field"><label for="sp-size">Rough size</label><input id="sp-size" type="text" placeholder="About 4 inches" value="'+esc(c.size)+'"></div>' +
+               '<label class="sp-check sp-field full"><input type="checkbox" id="sp-age"'+(c.age ? " checked" : "")+'> I’m 18 or older</label>'
+             : '<div class="sp-field full"><label for="sp-notes">Anything '+esc(a.short)+' should know? (optional)</label><textarea id="sp-notes">'+esc(c.notes)+'</textarea></div>') +
         '<p class="sp-err sp-field full" id="sp-err" role="alert" hidden></p>' +
-        '<div class="sp-field full sp-row"><button class="sp-btn" type="submit">Continue to deposit</button></div></form>';
+        '<div class="sp-field full sp-row"><button class="sp-btn" type="submit">Continue</button></div></form>';
     },
     function(){ /* deposit */
+      var dep = depositFor(pick.artist, svc(pick.artist, pick.service)), tat = isTattoo(pick.artist);
+      if (!dep) return back("Your details") + '<h1>No deposit needed</h1>' +
+        '<p class="lead">Consultations are free. If you go ahead with a tattoo, the $100 deposit is taken when that session is booked.</p>' +
+        '<div class="sp-row"><button class="sp-btn" type="button" data-act="pay">Confirm booking</button></div>';
       return back("Your details") + '<h1>Hold your spot</h1>' +
-        '<p class="lead">A $'+DEPOSIT+' deposit holds the appointment and comes off the price on the day. Cancel at least 24 hours ahead to get it back.</p>' +
+        '<p class="lead">A $'+dep+' deposit holds the appointment and comes off the price'+(tat ? " of your tattoo" : " on the day")+'. Cancel at least 24 hours ahead to get it back.</p>' +
         '<div class="sp-pay"><span class="sp-label">Card payment goes here</span>' +
         '<p>In the real version, a secure card form from the payment provider appears in this box. Card details go straight to them and never touch the Greenhouse site.</p>' +
-        '<p class="sp-small">The $'+DEPOSIT+' amount and the 24-hour rule are placeholders for hair. Nothing is charged in this prototype.</p></div>' +
-        '<div class="sp-row"><button class="sp-btn" type="button" data-act="pay">Pretend to pay $'+DEPOSIT+'</button></div>';
+        '<p class="sp-small">'+(tat ? "The $100 deposit and 24-hour rule are the shop’s current tattoo policy. " : "The $"+dep+" amount and the 24-hour rule are placeholders for hair. ")+'Nothing is charged in this prototype.</p></div>' +
+        '<div class="sp-row"><button class="sp-btn" type="button" data-act="pay">Pretend to pay $'+dep+'</button></div>';
     },
     function(){ /* confirmed */
       var b = pick.booked, a = ARTISTS[b.artist];
@@ -215,7 +243,7 @@
         '<p class="lead">'+esc(longDate(b.day))+' at '+esc(time(b.start))+', '+esc(b.service)+'. In the real version a confirmation would go to '+esc(b.email)+' and '+esc(b.phone)+'.</p>' +
         '<ol class="sp-next"><li><span class="n" aria-hidden="true">1</span><h3>Confirmation</h3><p>A text and an email with the time, the address and a link to change or cancel.</p></li>' +
         '<li><span class="n" aria-hidden="true">2</span><h3>Reminder</h3><p>A text the day before.</p></li>' +
-        '<li><span class="n" aria-hidden="true">3</span><h3>On the day</h3><p>The deposit comes off the price. The rest is paid at the shop.</p></li></ol>' +
+        '<li><span class="n" aria-hidden="true">3</span><h3>On the day</h3><p>'+(b.deposit ? "The deposit comes off the price. The rest is paid at the shop." : "Come by the shop at 15 Zillicoa St.")+'</p></li></ol>' +
         '<div class="sp-row"><button class="sp-btn" type="button" data-act="see">See it on '+esc(a.short)+'’s calendar</button><button class="sp-btn out" type="button" data-act="again">Book another</button></div>';
     }
   ];
@@ -236,16 +264,19 @@
     else if (act === "back"){ if (pick.step === 3){ pick.day = pick.start = null; } go(pick.step - 1); }
     else if (act === "pay"){ confirmBooking(); }
     else if (act === "again"){ pick = {step:0}; renderBook(true); }
-    else if (act === "see"){ cal.artist = pick.booked.artist; cal.week = monday(parse(pick.booked.day)); cal.selected = pick.booked.id; showView("cal"); }
+    else if (act === "see"){ cal.artist = pick.booked.artist; cal.date = parse(pick.booked.day); if (cal.mode === "shop") cal.mode = "week"; cal.flash = pick.booked.id; showView("cal"); }
   }
   function onDetails(e){
     if (e.target.id !== "sp-details") return;
     e.preventDefault();
     var c = {name:$("sp-name").value.trim(), phone:$("sp-phone").value.trim(), email:$("sp-email").value.trim(), notes:$("sp-notes").value.trim()};
-    var missing = [];
+    var tat = isTattoo(pick.artist), missing = [];
+    if (tat){ c.placement = $("sp-place").value.trim(); c.size = $("sp-size").value.trim(); c.age = $("sp-age").checked; }
     if (!c.name) missing.push("your name");
     if (c.phone.replace(/\D/g, "").length < 10) missing.push("a mobile number");
     if (!/^\S+@\S+\.\S+$/.test(c.email)) missing.push("an email address");
+    if (tat && !c.notes) missing.push("the idea");
+    if (tat && !c.age) missing.push("confirmation that you’re 18 or older");
     pick.client = c;
     if (missing.length){ var err = $("sp-err"); err.textContent = "Add " + missing.join(", ").replace(/, ([^,]*)$/, " and $1") + " to continue."; err.hidden = false; return; }
     go(4);
@@ -254,103 +285,145 @@
     var s = svc(pick.artist, pick.service);
     if (slots(pick.artist, pick.day, s.mins).indexOf(pick.start) < 0){ toast("That time was just taken. Pick another."); pick.day = pick.start = null; go(2); return; }
     var b = {id:"b:" + Date.now(), artist:pick.artist, day:pick.day, start:pick.start, mins:s.mins, service:s.name, price:s.price,
-      name:pick.client.name, phone:pick.client.phone, email:pick.client.email, notes:pick.client.notes, deposit:DEPOSIT};
+      name:pick.client.name, phone:pick.client.phone, email:pick.client.email, notes:pick.client.notes,
+      placement:pick.client.placement || "", size:pick.client.size || "", deposit:depositFor(pick.artist, s)};
     state.bookings.push(b); save();
     pick.booked = b; go(5);
   }
 
   /* ---------- artist calendar ---------- */
   function monday(d){ return addDays(d, -((d.getDay() + 6) % 7)); }
-  var cal = {artist:"dre", week:monday(today()), selected:null};
-  var GRID_START = 540, GRID_END = 1140, ROW = 26; /* 9am to 7pm */
+  var cal = {artist:"dre", mode: window.innerWidth < 760 ? "day" : "week", date: today(), flash:null};
+  var ROW = 30, apptIndex = {};
 
-  function find(id){
-    var b = state.bookings.filter(function(x){ return x.id === id; })[0]; if (b) return b;
-    for (var i = 0; i < 7; i++){ var day = ymd(addDays(cal.week, i)); var s = samples(cal.artist, day).filter(function(x){ return x.id === id; })[0]; if (s) return s; }
-    return null;
+  function columns(){
+    var out = [], i;
+    if (cal.mode === "week"){ var m = monday(cal.date); for (i = 0; i < 7; i++) out.push({artist:cal.artist, day:ymd(addDays(m, i))}); }
+    else if (cal.mode === "shop") ORDER.forEach(function(k){ out.push({artist:k, day:ymd(cal.date)}); });
+    else out.push({artist:cal.artist, day:ymd(cal.date)});
+    return out;
   }
-  function timeOptions(sel){ var o = ""; for (var t = 420; t <= 1260; t += 30) o += '<option value="'+t+'"'+(t === sel ? " selected" : "")+'>'+time(t)+'</option>'; return o; }
+  function gridRange(cols){
+    var lo = 1440, hi = 0;
+    cols.forEach(function(c){
+      var h = state.hours[c.artist][parse(c.day).getDay()]; if (h){ lo = Math.min(lo, h[0]); hi = Math.max(hi, h[1]); }
+      appts(c.artist, c.day).forEach(function(p){ lo = Math.min(lo, p.start); hi = Math.max(hi, p.start + p.mins); });
+    });
+    if (hi <= lo){ lo = 600; hi = 1080; }
+    return [Math.floor(lo / 60) * 60, Math.ceil(hi / 60) * 60];
+  }
+  function span(a, b){ return ((a >= 720) === (b >= 720) ? time(a).replace(/am|pm/, "") : time(a)) + "–" + time(b); }
+  function timeOptions(sel){ var o = ""; for (var t = 420; t <= 1320; t += 30) o += '<option value="'+t+'"'+(t === sel ? " selected" : "")+'>'+time(t)+'</option>'; return o; }
 
   function renderCal(){
-    var a = ARTISTS[cal.artist], tdy = ymd(today()), days = [];
-    for (var i = 0; i < 7; i++) days.push(ymd(addDays(cal.week, i)));
-    var end = addDays(cal.week, 6);
-    var range = MON[cal.week.getMonth()] + " " + cal.week.getDate() + " – " + (end.getMonth() !== cal.week.getMonth() ? MON[end.getMonth()] + " " : "") + end.getDate();
+    var a = ARTISTS[cal.artist], tdy = ymd(today()), cols = columns(), range = gridRange(cols), lo = range[0], hi = range[1];
+    var height = (hi - lo) / 30 * ROW, total = 0, label, title;
+    apptIndex = {};
+    if (cal.mode === "week"){
+      var m = monday(cal.date), end = addDays(m, 6);
+      label = MON[m.getMonth()] + " " + m.getDate() + " – " + (end.getMonth() !== m.getMonth() ? MON[end.getMonth()] + " " : "") + end.getDate();
+      title = a.short + "’s week";
+    } else { label = longDate(ymd(cal.date)); title = cal.mode === "shop" ? "The whole shop" : a.short + "’s day"; }
 
-    var times = ""; for (var t = GRID_START; t <= GRID_END; t += 60) times += '<span style="top:'+((t - GRID_START) / 30 * ROW)+'px">'+time(t)+'</span>';
-    var grid = '<div class="hd corner"></div>' + days.map(function(d){ var dt = parse(d);
-      return '<div class="hd'+(d === tdy ? " today" : "")+'">'+DOW[dt.getDay()]+'<b>'+dt.getDate()+'</b></div>'; }).join("") +
-      '<div class="sp-times" aria-hidden="true">'+times+'</div>' +
-      days.map(function(d){
-        var hrs = state.hours[cal.artist][parse(d).getDay()], col = "";
-        for (var t = GRID_START; t < GRID_END; t += 30){
-          var off = !hrs || t < hrs[0] || t >= hrs[1], blk = !off && blocked(cal.artist, d, t);
-          col += '<button type="button" class="sp-cell'+(off ? " off" : "")+(blk ? " blocked" : "")+'" data-act="cell" data-day="'+d+'" data-start="'+t+'"'+
-            (off ? ' disabled aria-hidden="true" tabindex="-1"' : ' aria-label="'+(blk ? "Unblock " : "Block ")+esc(longDate(d))+" "+time(t)+'"')+'></button>';
-        }
-        col += appts(cal.artist, d).map(function(p){
-          var top = (p.start - GRID_START) / 30 * ROW, h = p.mins / 30 * ROW - 2;
-          return '<button type="button" class="sp-appt'+(p.sample ? "" : " new")+'" data-act="appt" data-id="'+esc(p.id)+'" aria-pressed="'+(cal.selected === p.id)+'" style="top:'+(top + 1)+'px;height:'+h+'px">'+
-            '<b>'+esc(time(p.start))+' '+esc(p.name)+'</b>'+esc(p.service)+'</button>';
-        }).join("");
-        return '<div class="sp-col">'+col+'</div>';
-      }).join("");
+    var times = ""; for (var t = lo; t <= hi; t += 60) times += '<span style="top:'+((t - lo) / 30 * ROW)+'px">'+time(t)+'</span>';
+    var heads = cols.map(function(c){
+      var dt = parse(c.day), x = ARTISTS[c.artist];
+      if (cal.mode === "shop") return '<div class="hd"><span>'+(x.group === "hair" ? "Hair" : "Tattoo")+'</span><b>'+esc(x.short)+'</b></div>';
+      return '<div class="hd'+(c.day === tdy ? " today" : "")+'"><span>'+DOW[dt.getDay()]+'</span><b>'+dt.getDate()+'</b></div>';
+    }).join("");
+    var body = cols.map(function(c){
+      var hrs = state.hours[c.artist][parse(c.day).getDay()], col = "";
+      for (var t = lo; t < hi; t += 30){
+        var off = !hrs || t < hrs[0] || t >= hrs[1], blk = !off && blocked(c.artist, c.day, t);
+        col += '<button type="button" class="sp-cell'+(off ? " off" : "")+(blk ? " blocked" : "")+(t % 60 ? " half" : "")+'" data-act="cell" data-artist="'+c.artist+'" data-day="'+c.day+'" data-start="'+t+'"'+
+          (off ? ' disabled aria-hidden="true" tabindex="-1"' : ' aria-label="'+(blk ? "Unblock " : "Block ")+esc(ARTISTS[c.artist].short + ", " + longDate(c.day) + " " + time(t))+'"')+'>'+(blk ? "<span>Blocked</span>" : "")+'</button>';
+      }
+      appts(c.artist, c.day).forEach(function(p){
+        total++; apptIndex[p.id] = p;
+        var top = (p.start - lo) / 30 * ROW, h = p.mins / 30 * ROW - 3, short = p.mins <= 30;
+        col += '<button type="button" class="sp-appt'+(p.sample ? "" : " new")+(short ? " short" : "")+(cal.flash === p.id ? " flash" : "")+'" data-act="appt" data-id="'+esc(p.id)+'" style="top:'+(top + 1)+'px;height:'+h+'px">'+
+          (short ? '<span class="tm">'+esc(time(p.start))+'</span> <b>'+esc(p.name)+'</b>'
+                 : '<span class="tm">'+esc(span(p.start, p.start + p.mins))+'</span><b>'+esc(p.name)+'</b><span class="sv">'+esc(p.service)+'</span>')+'</button>';
+      });
+      if (c.day === tdy && nowMins() > lo && nowMins() < hi) col += '<span class="sp-now" style="top:'+((nowMins() - lo) / 30 * ROW)+'px" aria-hidden="true"></span>';
+      return '<div class="sp-col" style="height:'+height+'px">'+col+'</div>';
+    }).join("");
 
-    var sel = cal.selected && find(cal.selected), detail;
-    if (sel){
-      detail = '<div class="sp-panel"><h3>'+esc(sel.name)+'</h3><dl>' +
-        [["When", longDate(sel.day) + ", " + time(sel.start) + " to " + time(sel.start + sel.mins)], ["Service", sel.service], ["Price", sel.price],
-         ["Deposit", sel.sample ? "Paid" : "$" + sel.deposit + " paid"], ["Phone", sel.sample ? "On file" : sel.phone], ["Email", sel.sample ? "On file" : sel.email], ["Notes", sel.notes || "None"]]
-          .map(function(r){ return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>'; }).join("") + '</dl>' +
-        '<div class="sp-row"><button class="sp-btn out" type="button" data-act="cancel" data-id="'+esc(sel.id)+'">Cancel appointment</button></div>' +
-        (sel.sample ? '<p class="sp-small">A made-up appointment, to show a working week.</p>' : '<p class="sp-small">Booked through this prototype.</p>') + '</div>';
-    } else {
-      detail = '<div class="sp-panel"><h3>Appointment</h3><p class="sp-small">Select an appointment to see the client and service. Click an open half hour to block it off, and click it again to open it back up.</p></div>';
+    var minCol = cal.mode === "day" ? 0 : cal.mode === "shop" ? 96 : 112;
+    var gridStyle = 'grid-template-columns:60px repeat('+cols.length+',minmax('+minCol+'px,1fr));' + (minCol ? 'min-width:'+(60 + cols.length * minCol)+'px' : '');
+
+    var panels = "";
+    if (cal.mode !== "shop"){
+      var hours = ""; [1,2,3,4,5,6,0].forEach(function(d){
+        var h = state.hours[cal.artist][d];
+        hours += '<label><input type="checkbox" data-act="open" data-dow="'+d+'"'+(h ? " checked" : "")+'> '+DOW[d]+'</label>' +
+          (h ? '<select aria-label="'+DOW_LONG[d]+' start" data-act="hstart" data-dow="'+d+'">'+timeOptions(h[0])+'</select><select aria-label="'+DOW_LONG[d]+' end" data-act="hend" data-dow="'+d+'">'+timeOptions(h[1])+'</select>'
+             : '<span class="closed">Off</span>');
+      });
+      var upcoming = []; for (var j = 0; j < DAYS_AHEAD && upcoming.length < 6; j++){ var dd = ymd(addDays(today(), j));
+        appts(cal.artist, dd).forEach(function(p){ if (upcoming.length < 6 && (j > 0 || p.start >= nowMins())) upcoming.push(p); }); }
+      panels = '<div class="sp-panels">' +
+        '<div class="sp-panel"><h3>Coming up for '+esc(a.short)+'</h3>' + (upcoming.length ? '<ul class="sp-upcoming">' + upcoming.map(function(p){
+          return '<li><b>'+esc(DOW[parse(p.day).getDay()] + " " + parse(p.day).getDate() + ", " + time(p.start))+'</b><span>'+esc(p.name)+' · '+esc(p.service)+'</span></li>'; }).join("") + '</ul>' : '<p class="sp-small">Nothing booked.</p>') + '</div>' +
+        '<div class="sp-panel"><h3>'+esc(a.short)+'’s working hours</h3><div class="sp-hours">'+hours+'</div><p class="sp-small">Placeholder hours. Changes show up in the customer booking times straight away.</p></div>' +
+        '</div>';
     }
 
-    var hours = ""; [1,2,3,4,5,6,0].forEach(function(d){
-      var h = state.hours[cal.artist][d];
-      hours += '<label><input type="checkbox" data-act="open" data-dow="'+d+'"'+(h ? " checked" : "")+'> '+DOW[d]+'</label>' +
-        (h ? '<select aria-label="'+DOW_LONG[d]+' start" data-act="hstart" data-dow="'+d+'">'+timeOptions(h[0])+'</select><select aria-label="'+DOW_LONG[d]+' end" data-act="hend" data-dow="'+d+'">'+timeOptions(h[1])+'</select>'
-           : '<span class="closed">Off</span>');
-    });
-
-    var upcoming = []; for (var j = 0; j < DAYS_AHEAD && upcoming.length < 5; j++){ var dd = ymd(addDays(today(), j));
-      appts(cal.artist, dd).forEach(function(p){ if (upcoming.length < 5 && (j > 0 || p.start >= nowMins())) upcoming.push(p); }); }
+    function seg(mode, text){ return '<button type="button" class="sp-tab" data-act="mode" data-mode="'+mode+'" aria-pressed="'+(cal.mode === mode)+'">'+text+'</button>'; }
+    function opts(list){ return list.map(function(k){ return '<option value="'+k+'"'+(k === cal.artist ? " selected" : "")+'>'+esc(ARTISTS[k].name)+'</option>'; }).join(""); }
 
     $("sp-cal").innerHTML =
-      '<div class="sp-calhead"><div class="who"><label class="sp-label" for="sp-who">Signed in as</label><select id="sp-who">' +
-        ORDER.map(function(k){ return '<option value="'+k+'"'+(k === cal.artist ? " selected" : "")+'>'+esc(ARTISTS[k].name)+'</option>'; }).join("") + '</select></div>' +
-        '<div class="sp-weeknav"><button type="button" class="sp-icon" data-act="prev" aria-label="Previous week">←</button><span class="range" aria-live="polite">'+esc(range)+'</span>' +
-        '<button type="button" class="sp-icon" data-act="next" aria-label="Next week">→</button><button type="button" class="sp-btn out" data-act="thisweek">This week</button></div></div>' +
-      '<div class="sp-callayout"><div><h1 style="margin-bottom:20px">'+esc(a.short)+'’s week</h1><div class="sp-gridwrap" tabindex="0" role="region" aria-label="Week calendar"><div class="sp-grid">'+grid+'</div></div>' +
-        '<p class="sp-key"><span><i style="background:#1C4A46"></i>Appointment</span><span><i style="background:#7FCB2B"></i>Booked in this prototype</span><span><i style="background:#ECCCC4"></i>Blocked off</span><span><i style="background:#ececec"></i>Outside working hours</span></p></div>' +
-      '<div class="sp-side">' + detail +
-        '<div class="sp-panel"><h3>Working hours</h3><div class="sp-hours">'+hours+'</div><p class="sp-small">Placeholder hours. Changes show up in the customer booking times straight away.</p></div>' +
-        '<div class="sp-panel"><h3>Coming up</h3>' + (upcoming.length ? '<ul class="sp-upcoming">' + upcoming.map(function(p){
-          return '<li><b>'+esc(DOW[parse(p.day).getDay()]+" "+time(p.start))+'</b> · '+esc(p.name)+' · '+esc(p.service)+'</li>'; }).join("") + '</ul>' : '<p class="sp-small">Nothing booked.</p>') + '</div>' +
-      '</div></div>';
+      '<div class="sp-calhead"><div class="who"><label class="sp-label" for="sp-who">Calendar for</label><select id="sp-who">' +
+        GROUPS.map(function(g){ return '<optgroup label="'+(g.key === "hair" ? "Hair" : "Tattoo")+'">'+opts(g.list)+'</optgroup>'; }).join("") + '</select></div>' +
+        '<div class="sp-seg" role="group" aria-label="Calendar view">'+seg("day", "Day")+seg("week", "Week")+seg("shop", "Whole shop")+'</div></div>' +
+      '<div class="sp-caltitle"><div><h1>'+esc(title)+'</h1><p class="sp-small">'+total+(total === 1 ? " appointment" : " appointments")+(cal.mode === "week" ? " this week" : " this day")+'. Select one for details. Click an open half hour to block it off.</p></div>' +
+        '<div class="sp-weeknav"><button type="button" class="sp-icon" data-act="prev" aria-label="'+(cal.mode === "week" ? "Previous week" : "Previous day")+'">←</button><span class="range" aria-live="polite">'+esc(label)+'</span>' +
+        '<button type="button" class="sp-icon" data-act="next" aria-label="'+(cal.mode === "week" ? "Next week" : "Next day")+'">→</button><button type="button" class="sp-btn out" data-act="today">Today</button></div></div>' +
+      '<div class="sp-gridwrap" tabindex="0" role="region" aria-label="Calendar"><div class="sp-grid'+(cal.mode === "shop" ? " shop" : "")+'" style="'+gridStyle+'"><div class="hd corner"></div>'+heads+
+        '<div class="sp-times" style="height:'+height+'px" aria-hidden="true">'+times+'</div>'+body+'</div></div>' +
+      '<p class="sp-key"><span><i class="k-appt"></i>Appointment</span><span><i class="k-new"></i>Booked in this prototype</span><span><i class="k-block"></i>Blocked off</span><span><i class="k-off"></i>Outside working hours</span></p>' +
+      panels;
+
+    if (cal.flash){ var f = $("sp-cal").querySelector(".sp-appt.flash"); if (f && f.scrollIntoView) f.scrollIntoView({block:"center", inline:"center"}); cal.flash = null; }
+  }
+
+  function openAppt(id){
+    var p = apptIndex[id]; if (!p) return;
+    var rows = [["With", ARTISTS[p.artist].name], ["When", longDate(p.day) + ", " + time(p.start) + " to " + time(p.start + p.mins)], ["Service", p.service], ["Price", p.price],
+      ["Deposit", p.sample ? "Paid" : p.deposit ? "$" + p.deposit + " paid" : "None"], ["Phone", p.sample ? "On file" : p.phone], ["Email", p.sample ? "On file" : p.email]];
+    if (isTattoo(p.artist) && !p.sample){ rows.push(["Idea", p.notes || "Not given"], ["Placement", p.placement || "Not given"], ["Size", p.size || "Not given"]); }
+    else if (!p.sample) rows.push(["Notes", p.notes || "None"]);
+    $("sp-dlg-body").innerHTML = '<h2 id="sp-dlg-title">'+esc(p.name)+'</h2><dl>' + rows.map(function(r){ return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>'; }).join("") + '</dl>' +
+      '<p class="sp-small">'+(p.sample ? "A made-up appointment, to show a working week." : "Booked through this prototype.")+'</p>' +
+      '<div class="sp-row"><button class="sp-btn" type="button" data-act="dlg-close">Close</button><button class="sp-btn out" type="button" data-act="cancel" data-id="'+esc(p.id)+'">Cancel appointment</button></div>';
+    var d = $("sp-dlg"); if (!d.open) d.showModal();
+  }
+  function onDlgClick(e){
+    var d = $("sp-dlg");
+    if (e.target === d){ d.close(); return; }
+    var b = e.target.closest("[data-act]"); if (!b) return;
+    if (b.dataset.act === "cancel"){
+      var id = b.dataset.id;
+      if (id.indexOf("s:") === 0) state.cancelled.push(id); else state.bookings = state.bookings.filter(function(x){ return x.id !== id; });
+      save(); d.close(); renderCal(); toast("Appointment cancelled. That time is open again.");
+    } else d.close();
   }
 
   function onCalClick(e){
     var b = e.target.closest("[data-act]"); if (!b || b.tagName === "SELECT" || b.tagName === "INPUT") return;
-    var act = b.dataset.act, refocus = null;
-    if (act === "prev"){ cal.week = addDays(cal.week, -7); cal.selected = null; refocus = '[data-act="prev"]'; }
-    else if (act === "next"){ cal.week = addDays(cal.week, 7); cal.selected = null; refocus = '[data-act="next"]'; }
-    else if (act === "thisweek"){ cal.week = monday(today()); cal.selected = null; refocus = '[data-act="thisweek"]'; }
-    else if (act === "appt"){ cal.selected = cal.selected === b.dataset.id ? null : b.dataset.id; refocus = '[data-act="appt"][data-id="'+b.dataset.id.replace(/"/g, "")+'"]'; }
+    var act = b.dataset.act, step = cal.mode === "week" ? 7 : 1, refocus = null;
+    if (act === "prev"){ cal.date = addDays(cal.date, -step); refocus = '[data-act="prev"]'; }
+    else if (act === "next"){ cal.date = addDays(cal.date, step); refocus = '[data-act="next"]'; }
+    else if (act === "today"){ cal.date = today(); refocus = '[data-act="today"]'; }
+    else if (act === "mode"){ cal.mode = b.dataset.mode; refocus = '[data-act="mode"][data-mode="'+cal.mode+'"]'; }
+    else if (act === "appt"){ openAppt(b.dataset.id); return; }
     else if (act === "cell"){
-      var day = b.dataset.day, start = +b.dataset.start, i = -1;
-      state.blocks.forEach(function(x, n){ if (x.artist === cal.artist && x.day === day && x.start === start) i = n; });
+      var who = b.dataset.artist, day = b.dataset.day, start = +b.dataset.start, i = -1;
+      state.blocks.forEach(function(x, n){ if (x.artist === who && x.day === day && x.start === start) i = n; });
       if (i >= 0) state.blocks.splice(i, 1);
-      else if (appts(cal.artist, day).some(function(p){ return start < p.start + p.mins && p.start < start + 30; })) return;
-      else state.blocks.push({artist:cal.artist, day:day, start:start});
-      save(); refocus = '[data-act="cell"][data-day="'+day+'"][data-start="'+start+'"]';
-    }
-    else if (act === "cancel"){
-      var id = b.dataset.id;
-      if (id.indexOf("s:") === 0) state.cancelled.push(id); else state.bookings = state.bookings.filter(function(x){ return x.id !== id; });
-      cal.selected = null; save(); toast("Appointment cancelled. That time is open again.");
+      else if (appts(who, day).some(function(p){ return start < p.start + p.mins && p.start < start + 30; })) return;
+      else state.blocks.push({artist:who, day:day, start:start});
+      save(); refocus = '[data-act="cell"][data-artist="'+who+'"][data-day="'+day+'"][data-start="'+start+'"]';
     }
     else return;
     renderCal();
@@ -358,10 +431,10 @@
   }
   function onCalChange(e){
     var t = e.target;
-    if (t.id === "sp-who"){ cal.artist = t.value; cal.selected = null; renderCal(); $("sp-who").focus(); return; }
+    if (t.id === "sp-who"){ cal.artist = t.value; if (cal.mode === "shop") cal.mode = "week"; renderCal(); $("sp-who").focus(); return; }
     var act = t.dataset.act, d = +t.dataset.dow, hrs = state.hours[cal.artist];
-    if (act === "open") hrs[d] = t.checked ? (DEFAULT_HOURS[cal.artist][d] || [600, 1020]).slice() : null;
-    else if (act === "hstart"){ hrs[d][0] = +t.value; if (hrs[d][1] <= hrs[d][0]) hrs[d][1] = Math.min(hrs[d][0] + 60, 1260); }
+    if (act === "open") hrs[d] = t.checked ? (DEFAULT_HOURS[cal.artist][d] || DEFAULT_HOURS[cal.artist][[2,3,4,5,6,0,1].filter(function(x){ return DEFAULT_HOURS[cal.artist][x]; })[0]]).slice() : null;
+    else if (act === "hstart"){ hrs[d][0] = +t.value; if (hrs[d][1] <= hrs[d][0]) hrs[d][1] = Math.min(hrs[d][0] + 60, 1320); }
     else if (act === "hend"){ hrs[d][1] = +t.value; if (hrs[d][1] <= hrs[d][0]) hrs[d][0] = Math.max(hrs[d][1] - 60, 420); }
     else return;
     save(); renderCal();
@@ -381,9 +454,10 @@
     $("sp-book").addEventListener("submit", onDetails);
     $("sp-cal").addEventListener("click", onCalClick);
     $("sp-cal").addEventListener("change", onCalChange);
+    $("sp-dlg").addEventListener("click", onDlgClick);
     document.querySelectorAll(".sp-tab").forEach(function(b){ b.addEventListener("click", function(){ showView(b.dataset.view); }); });
     $("sp-reset").addEventListener("click", function(){
-      state = fresh(); save(); pick = {step:0}; cal.selected = null; cal.week = monday(today());
+      state = fresh(); save(); pick = {step:0}; cal.date = today();
       showView($("sp-cal").hidden ? "book" : "cal"); toast("Sample data reset.");
     });
     renderBook(false);
