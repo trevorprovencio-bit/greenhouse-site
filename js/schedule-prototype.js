@@ -7,9 +7,11 @@
   "use strict";
 
   var DEPOSITS = {hair:50, tattoo:100};   /* hair is a sample amount; tattoo is the shop's real deposit */
-  var LEAD_MINS = 120;         /* can't book closer than this to now */
-  var DAYS_AHEAD = 14;
-  var STORE = "gh-booking-prototype-v2";
+  /* Owner settings. Each can be changed in the Owner view. */
+  var SETTINGS = {depHair:DEPOSITS.hair, depTattoo:DEPOSITS.tattoo, cancelHrs:24, leadMins:120, daysAhead:14, remindHrs:48, closures:[], paused:{}, pay:{},
+    confirm:"Hi {name}, you’re booked with {artist} at Greenhouse: {service}, {day} at {time}. We’re at 15 Zillicoa St. Reply to this text if anything changes.",
+    reminder:"Hi {name}, a reminder that you’re seeing {artist} at Greenhouse on {day} at {time}. Need to move it? Reply at least {cancel} hours ahead to keep your {deposit} deposit."};
+  var STORE = "gh-booking-prototype-v3";
   var DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   var DOW_LONG = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
   var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -86,15 +88,17 @@
     return function(){ h += 0x6D2B79F5; var t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function toast(msg){ var t = $("sp-toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(function(){ t.hidden = true; }, 2800); }
   function svc(artist, id){ return SERVICES[artist].filter(function(s){ return s.id === id; })[0]; }
-  function depositFor(artist, s){ return s.deposit != null ? s.deposit : DEPOSITS[ARTISTS[artist].group]; }
+  function depositFor(artist, s){ return s.deposit != null ? s.deposit : (ARTISTS[artist].group === "tattoo" ? S().depTattoo : S().depHair); }
   function isTattoo(artist){ return ARTISTS[artist].group === "tattoo"; }
 
   /* ---------- state ---------- */
   var state;
-  function fresh(){ return {hours: JSON.parse(JSON.stringify(DEFAULT_HOURS)), bookings: [], blocks: [], cancelled: []}; }
+  function fresh(){ return {hours: JSON.parse(JSON.stringify(DEFAULT_HOURS)), bookings: [], blocks: [], cancelled: [], settings: JSON.parse(JSON.stringify(SETTINGS))}; }
+  function S(){ return state.settings; }
+  function closed(day){ return S().closures.indexOf(day) >= 0; }
   function load(){
     try { var s = JSON.parse(localStorage.getItem(STORE));
-      if (s && s.hours && s.bookings && s.blocks && s.cancelled && ORDER.every(function(k){ return s.hours[k]; })) return s; } catch (e) {}
+      if (s && s.hours && s.bookings && s.blocks && s.cancelled && s.settings && ORDER.every(function(k){ return s.hours[k]; })) return s; } catch (e) {}
     return fresh();
   }
   function save(){ try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
@@ -128,8 +132,8 @@
       .concat(state.blocks.filter(function(b){ return b.artist === artist && b.day === day; }).map(function(b){ return [b.start, b.start + 30]; }));
   }
   function slots(artist, day, mins){
-    var hrs = state.hours[artist][parse(day).getDay()]; if (!hrs) return [];
-    var taken = busy(artist, day), out = [], isToday = day === ymd(today()), earliest = nowMins() + LEAD_MINS;
+    var hrs = state.hours[artist][parse(day).getDay()]; if (!hrs || closed(day) || S().paused[artist]) return [];
+    var taken = busy(artist, day), out = [], isToday = day === ymd(today()), earliest = nowMins() + S().leadMins;
     if (parse(day) < today()) return [];
     for (var t = hrs[0]; t + mins <= hrs[1]; t += 30){
       if (isToday && t < earliest) continue;
@@ -140,7 +144,7 @@
   }
   function nextOpen(artist){
     var shortest = Math.min.apply(null, SERVICES[artist].map(function(s){ return s.mins; }));
-    for (var i = 0; i < DAYS_AHEAD; i++){ var d = ymd(addDays(today(), i)), s = slots(artist, d, shortest); if (s.length) return {day:d, start:s[0]}; }
+    for (var i = 0; i < S().daysAhead; i++){ var d = ymd(addDays(today(), i)), s = slots(artist, d, shortest); if (s.length) return {day:d, start:s[0]}; }
     return null;
   }
 
@@ -174,6 +178,7 @@
     function(){ /* artist */
       function cardFor(k){
         var a = ARTISTS[k], n = nextOpen(k);
+        if (S().paused[k]) return '<button type="button" class="sp-person" disabled>'+photo(a)+'<span class="name">'+esc(a.name)+'</span><span class="role">'+esc(a.role)+'</span><span class="next">Not taking online bookings right now</span></button>';
         return '<button type="button" class="sp-person" data-act="artist" data-id="'+k+'">'+photo(a)+
           '<span class="name">'+esc(a.name)+'</span><span class="role">'+esc(a.role)+'</span>'+
           '<span class="next">'+(n ? "Next open: " + esc(DOW[parse(n.day).getDay()] + " " + MON[parse(n.day).getMonth()] + " " + parse(n.day).getDate() + ", " + time(n.start)) : "No openings in the next two weeks")+'</span></button>';
@@ -192,7 +197,7 @@
     },
     function(){ /* time */
       var s = svc(pick.artist, pick.service), a = ARTISTS[pick.artist];
-      var days = []; for (var i = 0; i < DAYS_AHEAD; i++){ var d = ymd(addDays(today(), i)); days.push({day:d, open:slots(pick.artist, d, s.mins), works:!!state.hours[pick.artist][parse(d).getDay()]}); }
+      var days = []; for (var i = 0; i < S().daysAhead; i++){ var d = ymd(addDays(today(), i)); days.push({day:d, open:slots(pick.artist, d, s.mins), works:!!state.hours[pick.artist][parse(d).getDay()] && !closed(d)}); }
       if (pick.viewDay == null || !days.some(function(d){ return d.day === pick.viewDay && d.open.length; })){
         var first = days.filter(function(d){ return d.open.length; })[0]; pick.viewDay = first ? first.day : null;
       }
@@ -231,10 +236,10 @@
         '<p class="lead">Consultations are free. If you go ahead with a tattoo, the $100 deposit is taken when that session is booked.</p>' +
         '<div class="sp-row"><button class="sp-btn" type="button" data-act="pay">Confirm booking</button></div>';
       return back("Your details") + '<h1>Hold your spot</h1>' +
-        '<p class="lead">A $'+dep+' deposit holds the appointment and comes off the price'+(tat ? " of your tattoo" : " on the day")+'. Cancel at least 24 hours ahead to get it back.</p>' +
+        '<p class="lead">A $'+dep+' deposit holds the appointment and comes off the price'+(tat ? " of your tattoo" : " on the day")+'. Cancel at least '+S().cancelHrs+' hours ahead to get it back.</p>' +
         '<div class="sp-pay"><span class="sp-label">Card payment goes here</span>' +
         '<p>In the real version, a secure card form from the payment provider appears in this box. Card details go straight to them and never touch the Greenhouse site.</p>' +
-        '<p class="sp-small">'+(tat ? "The $100 deposit and 24-hour rule are the shop’s current tattoo policy. " : "The $"+dep+" amount and the 24-hour rule are placeholders for hair. ")+'Nothing is charged in this prototype.</p></div>' +
+        '<p class="sp-small">The deposit amount and the cancellation window are set in the Owner view. Nothing is charged in this prototype.</p></div>' +
         '<div class="sp-row"><button class="sp-btn" type="button" data-act="pay">Pretend to pay $'+dep+'</button></div>';
     },
     function(){ /* confirmed */
@@ -332,7 +337,7 @@
       return '<div class="hd'+(c.day === tdy ? " today" : "")+'"><span>'+DOW[dt.getDay()]+'</span><b>'+dt.getDate()+'</b></div>';
     }).join("");
     var body = cols.map(function(c){
-      var hrs = state.hours[c.artist][parse(c.day).getDay()], col = "";
+      var hrs = closed(c.day) ? null : state.hours[c.artist][parse(c.day).getDay()], col = "";
       for (var t = lo; t < hi; t += 30){
         var off = !hrs || t < hrs[0] || t >= hrs[1], blk = !off && blocked(c.artist, c.day, t);
         col += '<button type="button" class="sp-cell'+(off ? " off" : "")+(blk ? " blocked" : "")+(t % 60 ? " half" : "")+'" data-act="cell" data-artist="'+c.artist+'" data-day="'+c.day+'" data-start="'+t+'"'+
@@ -360,7 +365,7 @@
           (h ? '<select aria-label="'+DOW_LONG[d]+' start" data-act="hstart" data-dow="'+d+'">'+timeOptions(h[0])+'</select><select aria-label="'+DOW_LONG[d]+' end" data-act="hend" data-dow="'+d+'">'+timeOptions(h[1])+'</select>'
              : '<span class="closed">Off</span>');
       });
-      var upcoming = []; for (var j = 0; j < DAYS_AHEAD && upcoming.length < 6; j++){ var dd = ymd(addDays(today(), j));
+      var upcoming = []; for (var j = 0; j < S().daysAhead && upcoming.length < 6; j++){ var dd = ymd(addDays(today(), j));
         appts(cal.artist, dd).forEach(function(p){ if (upcoming.length < 6 && (j > 0 || p.start >= nowMins())) upcoming.push(p); }); }
       panels = '<div class="sp-panels">' +
         '<div class="sp-panel"><h3>Coming up for '+esc(a.short)+'</h3>' + (upcoming.length ? '<ul class="sp-upcoming">' + upcoming.map(function(p){
@@ -441,11 +446,143 @@
     var el = $("sp-cal").querySelector('[data-act="'+act+'"][data-dow="'+d+'"]'); if (el) el.focus({preventScroll:true});
   }
 
+  /* ---------- owner view ---------- */
+  var own = {tab:"overview"};
+  var OTABS = [["overview","Overview"],["team","Team"],["settings","Shop settings"],["payments","Payments"],["messages","Messages"]];
+  function depositOf(p){
+    if (!p.sample) return p.deposit || 0;
+    var s = SERVICES[p.artist].filter(function(x){ return x.name === p.service; })[0];
+    return s ? depositFor(p.artist, s) : 0;
+  }
+  function shopAppts(days){
+    var out = []; days.forEach(function(d){ ORDER.forEach(function(k){ out = out.concat(appts(k, d)); }); }); return out;
+  }
+  function thisWeek(){ var m = monday(today()), out = []; for (var i = 0; i < 7; i++) out.push(ymd(addDays(m, i))); return out; }
+  function money(n){ return "$" + n.toLocaleString("en-US"); }
+  function fill(tpl){
+    var map = {name:"Maya", artist:"Dre", service:"Classic cut", day:"Thursday, Dec 10", time:"2pm", deposit:"$" + S().depHair, cancel:S().cancelHrs};
+    return tpl.replace(/\{(\w+)\}/g, function(m, k){ return map[k] != null ? map[k] : m; });
+  }
+  function table(head, rows){
+    return '<div class="sp-tablewrap"><table class="sp-table"><thead><tr>'+head.map(function(h){ return '<th scope="col">'+esc(h)+'</th>'; }).join("")+'</tr></thead><tbody>'+rows.join("")+'</tbody></table></div>';
+  }
+  function choice(key, list, label){
+    return '<div class="sp-field"><label for="sp-set-'+key+'">'+esc(label)+'</label><select id="sp-set-'+key+'" data-set="'+key+'">'+
+      list.map(function(o){ return '<option value="'+o[0]+'"'+(S()[key] === o[0] ? " selected" : "")+'>'+esc(o[1])+'</option>'; }).join("")+'</select></div>';
+  }
+
+  var OWNER = {
+    overview: function(){
+      var tdy = ymd(today()), todays = shopAppts([tdy]).sort(function(a, b){ return a.start - b.start; }), wk = shopAppts(thisWeek());
+      var working = ORDER.filter(function(k){ return state.hours[k][today().getDay()] && !closed(tdy); }).length;
+      var dep = wk.reduce(function(n, p){ return n + depositOf(p); }, 0);
+      function stat(n, label){ return '<div class="sp-stat"><b>'+esc(n)+'</b><span>'+esc(label)+'</span></div>'; }
+      return '<div class="sp-stats">'+stat(todays.length, "Appointments today")+stat(working + " of " + ORDER.length, "Artists in today")+stat(wk.length, "Appointments this week")+stat(money(dep), "Deposits this week")+'</div>' +
+        '<div class="sp-panel"><div class="sp-panelhead"><h2>Today, '+esc(longDate(tdy))+'</h2><button type="button" class="sp-btn out" data-act="goshop">Open the whole-shop calendar</button></div>' +
+        (todays.length ? table(["Time","Client","With","Service"], todays.map(function(p){
+          return '<tr><td><b>'+esc(span(p.start, p.start + p.mins))+'</b></td><td>'+esc(p.name)+'</td><td>'+esc(ARTISTS[p.artist].short)+'</td><td>'+esc(p.service)+'</td></tr>'; }))
+          : '<p class="sp-small">'+(closed(tdy) ? "The shop is closed today." : "Nothing booked today.")+'</p>') + '</div>';
+    },
+    team: function(){
+      return '<div class="sp-panel"><div class="sp-panelhead"><h2>Team</h2><button type="button" class="sp-btn" data-act="invite">Add an artist</button></div>' +
+        table(["Artist","Works","Next opening","Online booking",""], ORDER.map(function(k){
+          var a = ARTISTS[k], days = [1,2,3,4,5,6,0].filter(function(d){ return state.hours[k][d]; }).map(function(d){ return DOW[d]; }).join(", "), n = nextOpen(k), off = S().paused[k];
+          return '<tr><td><b>'+esc(a.name)+'</b><br><span class="sp-small">'+(a.group === "hair" ? "Hair" : "Tattoo")+'</span></td><td>'+esc(days || "No days set")+'</td>' +
+            '<td>'+(off ? "Paused" : n ? esc(DOW[parse(n.day).getDay()] + " " + MON[parse(n.day).getMonth()] + " " + parse(n.day).getDate() + ", " + time(n.start)) : "None in range")+'</td>' +
+            '<td><label class="sp-check"><input type="checkbox" data-pause="'+k+'"'+(off ? "" : " checked")+'> '+(off ? "Off" : "On")+'</label></td>' +
+            '<td><button type="button" class="sp-btn out sm" data-act="gocal" data-id="'+k+'">Calendar</button></td></tr>'; })) +
+        '<p class="sp-small">Turning online booking off hides that artist’s times on the booking page. Their existing appointments stay.</p></div>';
+    },
+    settings: function(){
+      var cl = S().closures.slice().sort();
+      return '<div class="sp-panels"><div class="sp-panel"><h2>Booking rules</h2><div class="sp-form">' +
+        '<div class="sp-field"><label for="sp-set-depHair">Hair deposit ($)</label><input id="sp-set-depHair" type="number" min="0" step="5" data-set="depHair" value="'+S().depHair+'"></div>' +
+        '<div class="sp-field"><label for="sp-set-depTattoo">Tattoo deposit ($)</label><input id="sp-set-depTattoo" type="number" min="0" step="5" data-set="depTattoo" value="'+S().depTattoo+'"></div>' +
+        choice("cancelHrs", [[24,"24 hours ahead"],[48,"48 hours ahead"],[72,"72 hours ahead"]], "Free cancellation until") +
+        choice("leadMins", [[120,"2 hours"],[240,"4 hours"],[1440,"1 day"]], "Shortest notice to book") +
+        choice("daysAhead", [[14,"2 weeks"],[30,"1 month"],[60,"2 months"]], "How far ahead people can book") +
+        '</div><p class="sp-small">These change the booking page straight away. Try a different deposit, then book an appointment.</p></div>' +
+        '<div class="sp-panel"><h2>Shop closures</h2><p class="sp-small">Days the whole shop is closed. No one can be booked on them.</p>' +
+        '<div class="sp-row"><input type="date" id="sp-closure" aria-label="Date to close" min="'+ymd(today())+'"><button type="button" class="sp-btn out" data-act="close-add">Close this day</button></div>' +
+        (cl.length ? '<ul class="sp-upcoming">'+cl.map(function(d){ return '<li><b>'+esc(longDate(d))+'</b><span><button type="button" class="sp-link" data-act="close-del" data-id="'+d+'">Reopen</button></span></li>'; }).join("")+'</ul>' : '<p class="sp-small">No closures set.</p>') +
+        '</div></div>';
+    },
+    payments: function(){
+      var wk = shopAppts(thisWeek()), nowDay = ymd(today()), past = [];
+      for (var i = 0; i <= 3; i++) past = past.concat(shopAppts([ymd(addDays(today(), -i))]));
+      past = past.filter(function(p){ return depositOf(p) && (p.day < nowDay || p.start + p.mins <= nowMins()); })
+        .sort(function(a, b){ return a.day === b.day ? b.start - a.start : (a.day < b.day ? 1 : -1); }).slice(0, 8);
+      var total = 0;
+      var per = ORDER.map(function(k){
+        var mine = wk.filter(function(p){ return p.artist === k; }), d = mine.reduce(function(n, p){ return n + depositOf(p); }, 0); total += d;
+        return '<tr><td><b>'+esc(ARTISTS[k].name)+'</b></td><td>'+mine.length+'</td><td>'+money(d)+'</td><td>Shop account</td></tr>'; });
+      per.push('<tr class="total"><td><b>Whole shop</b></td><td>'+wk.length+'</td><td><b>'+money(total)+'</b></td><td></td></tr>');
+      var LABEL = {noshow:"Kept (no-show)", refund:"Refunded"};
+      return '<div class="sp-panel"><h2>Deposits this week</h2>'+table(["Artist","Appointments","Deposits taken","Pays out to"], per) +
+        '<p class="sp-small">In the real version the money sits with the payment provider, and this page is a summary. “Pays out to” is one of the open decisions: one shop account, or each artist’s own.</p></div>' +
+        '<div class="sp-panel"><h2>Recent appointments</h2>' + (past.length ? table(["When","Client","With","Deposit","Status",""], past.map(function(p){
+          var st = S().pay[p.id];
+          return '<tr><td><b>'+esc(DOW[parse(p.day).getDay()] + " " + parse(p.day).getDate() + ", " + time(p.start))+'</b></td><td>'+esc(p.name)+'</td><td>'+esc(ARTISTS[p.artist].short)+'</td><td>'+money(depositOf(p))+'</td>' +
+            '<td>'+(st ? '<span class="sp-tag '+st+'">'+LABEL[st]+'</span>' : '<span class="sp-tag">Applied to bill</span>')+'</td>' +
+            '<td class="acts">'+(st ? '<button type="button" class="sp-link" data-act="pay" data-id="'+esc(p.id)+'" data-to="">Undo</button>'
+              : '<button type="button" class="sp-link" data-act="pay" data-id="'+esc(p.id)+'" data-to="noshow">No-show</button><button type="button" class="sp-link" data-act="pay" data-id="'+esc(p.id)+'" data-to="refund">Refund</button>')+'</td></tr>'; }))
+          : '<p class="sp-small">No finished appointments in the last few days.</p>') +
+        '<p class="sp-small">Nothing is charged or refunded in this prototype.</p></div>';
+    },
+    messages: function(){
+      function box(key, title, help){
+        return '<div class="sp-panel"><h2>'+esc(title)+'</h2><p class="sp-small">'+esc(help)+'</p>' +
+          '<div class="sp-field"><label for="sp-msg-'+key+'">Wording</label><textarea id="sp-msg-'+key+'" data-msg="'+key+'" rows="5">'+esc(S()[key])+'</textarea></div>' +
+          '<div><span class="sp-label">What the client gets</span><p class="sp-bubble" id="sp-prev-'+key+'">'+esc(fill(S()[key]))+'</p></div></div>';
+      }
+      return '<div class="sp-panels">'+box("confirm", "Booking confirmation", "Sent by text and email as soon as the deposit goes through.") +
+        '<div>'+box("reminder", "Reminder", "Sent ahead of the appointment.") +
+        '<div class="sp-panel" style="margin-top:24px">'+choice("remindHrs", [[24,"1 day before"],[48,"2 days before"],[72,"3 days before"]], "Send the reminder")+'</div></div></div>' +
+        '<p class="sp-small">Words in curly brackets are filled in for each client: {name}, {artist}, {service}, {day}, {time}, {deposit}, {cancel}. No messages go out in this prototype.</p>';
+    }
+  };
+
+  function renderOwn(){
+    $("sp-own").innerHTML = '<div class="sp-calhead"><div><h1>Owner view</h1><p class="sp-small">What Dre and Chuck would see. Artists only get their own calendar.</p></div></div>' +
+      '<div class="sp-seg sp-otabs" role="group" aria-label="Owner section">'+OTABS.map(function(t){
+        return '<button type="button" class="sp-tab" data-act="otab" data-id="'+t[0]+'" aria-pressed="'+(own.tab === t[0])+'">'+t[1]+'</button>'; }).join("")+'</div>' +
+      '<div class="sp-ownbody">'+OWNER[own.tab]()+'</div>';
+  }
+  function onOwnClick(e){
+    var b = e.target.closest("[data-act]"); if (!b) return;
+    var act = b.dataset.act, focus = null;
+    if (act === "otab"){ own.tab = b.dataset.id; focus = '[data-act="otab"][data-id="'+own.tab+'"]'; }
+    else if (act === "goshop"){ cal.mode = "shop"; cal.date = today(); showView("cal"); return; }
+    else if (act === "gocal"){ cal.artist = b.dataset.id; cal.mode = "week"; cal.date = today(); showView("cal"); return; }
+    else if (act === "invite"){ toast("In the real version, this emails them an invite to set up a login."); return; }
+    else if (act === "close-add"){
+      var v = $("sp-closure").value; if (!v){ toast("Pick a date first."); return; }
+      if (S().closures.indexOf(v) < 0) S().closures.push(v); save(); toast("Closed " + longDate(v) + ".");
+    }
+    else if (act === "close-del"){ S().closures = S().closures.filter(function(d){ return d !== b.dataset.id; }); save(); }
+    else if (act === "pay"){ if (b.dataset.to) S().pay[b.dataset.id] = b.dataset.to; else delete S().pay[b.dataset.id]; save(); }
+    else return;
+    renderOwn();
+    if (focus){ var el = $("sp-own").querySelector(focus); if (el) el.focus({preventScroll:true}); }
+  }
+  function onOwnChange(e){
+    var t = e.target, id = t.id;
+    if (t.dataset.pause){ if (t.checked) delete S().paused[t.dataset.pause]; else S().paused[t.dataset.pause] = true; id = null; var sel = '[data-pause="'+t.dataset.pause+'"]'; save(); renderOwn(); var el = $("sp-own").querySelector(sel); if (el) el.focus({preventScroll:true}); return; }
+    if (!t.dataset.set) return;
+    var n = Math.max(0, Math.round(+t.value) || 0); S()[t.dataset.set] = n; save(); renderOwn();
+    var again = $(id); if (again) again.focus({preventScroll:true});
+    toast("Saved.");
+  }
+  function onOwnInput(e){
+    var t = e.target; if (!t.dataset.msg) return;
+    S()[t.dataset.msg] = t.value; save(); $("sp-prev-" + t.dataset.msg).textContent = fill(t.value);
+  }
+
   /* ---------- shell ---------- */
   function showView(v){
-    document.querySelectorAll(".sp-tab").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.view === v); });
-    $("sp-book").hidden = v !== "book"; $("sp-cal").hidden = v !== "cal";
-    if (v === "cal") renderCal(); else renderBook(false);
+    document.querySelectorAll(".sp-tab[data-view]").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.view === v); });
+    $("sp-book").hidden = v !== "book"; $("sp-cal").hidden = v !== "cal"; $("sp-own").hidden = v !== "own";
+    if (v === "cal") renderCal(); else if (v === "own") renderOwn(); else renderBook(false);
     window.scrollTo(0, 0);
   }
   function init(){
@@ -455,10 +592,13 @@
     $("sp-cal").addEventListener("click", onCalClick);
     $("sp-cal").addEventListener("change", onCalChange);
     $("sp-dlg").addEventListener("click", onDlgClick);
-    document.querySelectorAll(".sp-tab").forEach(function(b){ b.addEventListener("click", function(){ showView(b.dataset.view); }); });
+    $("sp-own").addEventListener("click", onOwnClick);
+    $("sp-own").addEventListener("change", onOwnChange);
+    $("sp-own").addEventListener("input", onOwnInput);
+    document.querySelectorAll(".sp-tab[data-view]").forEach(function(b){ b.addEventListener("click", function(){ showView(b.dataset.view); }); });
     $("sp-reset").addEventListener("click", function(){
       state = fresh(); save(); pick = {step:0}; cal.date = today();
-      showView($("sp-cal").hidden ? "book" : "cal"); toast("Sample data reset.");
+      showView(!$("sp-cal").hidden ? "cal" : !$("sp-own").hidden ? "own" : "book"); toast("Sample data reset.");
     });
     renderBook(false);
   }
