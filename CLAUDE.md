@@ -66,3 +66,14 @@ A static site, with no framework and no build step. The pages came from design c
 - Which booking page is the real one: `book.html` or `book-online.html`.
 - How FAQ pricing works.
 - Where tattoo requests should land: an email inbox or a form service.
+
+## Booking prototype (branch `booking-prototype`)
+- `schedule-prototype.html`, with `css/schedule-prototype.css` and `js/schedule-prototype.js`, is a clickable mock-up of a Greenhouse-owned booking system. No page on the site links to it.
+- It runs in the browser on sample data kept in `localStorage`. There is no server, login, payment or messaging.
+- "Signed in as" in the top bar switches between a client, an artist and an owner (Dre or Chuck).
+- Real: artist names and photos, Dre's services and prices, and the $100 tattoo deposit. Everything else is placeholder, including other services, appointment lengths, working hours and the hair deposit.
+- To view it, run `python3 -m http.server 8766` in this folder and open `http://localhost:8766/schedule-prototype.html`.
+- The plan, if it goes ahead: backend and Postgres on Render, Stripe for deposits, and a pilot with one artist first.
+
+## Font comparison pages (`design/`)
+- `design/font-options.html` was the first round, which was rejected. `design/font-options-2.html` is the round Source Material was picked from.

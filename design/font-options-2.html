@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greenhouse · font options, round 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rammetto+One&family=Chango&family=Barrio&family=Londrina+Solid:wght@400;900&family=Ranchers&family=Caprasimo&family=Karla:wght@400;500;700&family=Courier+Prime:wght@400;700&family=EB+Garamond:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--vermilion:#F03B1F;--forest:#1C4A46;--lime:#7FCB2B;--charcoal:#393536;--bone:#F2F0ED;--blush:#ECCCC4;--mist:#E0E0E0;
+        --text:Karla,sans-serif;--label-size:13px;--label-track:.14em;--body-size:17px}
+  body.t-courier{--text:"Courier Prime",monospace;--label-size:13px;--label-track:.1em;--body-size:16px}
+  body.t-garamond{--text:"EB Garamond",serif;--label-size:14px;--label-track:.16em;--body-size:19px}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--mist);color:var(--charcoal);font:15px/1.5 system-ui,sans-serif}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+  .intro{padding-top:32px}
+  .intro h1{font-size:20px;margin:0 0 6px}
+  .intro p{margin:0 0 10px;max-width:72ch}
+  h2.sec{font-size:17px;margin:36px 0 4px}
+  .sec-note{margin:0 0 14px;max-width:72ch;font-size:14px}
+  .toggle{position:sticky;top:0;z-index:5;background:var(--mist);padding:12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;border-bottom:1px solid #c9c9c9}
+  .toggle button{font:inherit;padding:8px 14px;border:1.5px solid var(--charcoal);background:transparent;color:var(--charcoal);border-radius:999px;cursor:pointer}
+  .toggle button[aria-pressed=true]{background:var(--charcoal);color:#fff}
+  .toggle button:focus-visible{outline:3px solid var(--vermilion);outline-offset:2px}
+  .opt{margin:22px 0}
+  .meta{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin-bottom:8px}
+  .meta b{font-size:16px}
+  .meta span{font-size:13px;opacity:.85}
+  .card{background:var(--bone);color:var(--forest);border-radius:6px;overflow:hidden;display:grid;grid-template-columns:1.25fr 1fr}
+  .light{padding:44px 40px;min-width:0}
+  .dark{background:var(--forest);color:#fff;padding:44px 40px;min-width:0}
+  .label{font-family:var(--text);font-weight:700;font-size:var(--label-size);letter-spacing:var(--label-track);text-transform:uppercase;margin:0 0 18px}
+  .h1{font-weight:400;line-height:1.08;margin:0 0 20px;text-wrap:balance;text-transform:uppercase}
+  .h2{font-weight:400;line-height:1.1;margin:0 0 14px;text-wrap:balance;text-transform:uppercase}
+  .body{font-family:var(--text);font-size:var(--body-size);line-height:1.55;margin:0 0 24px;max-width:46ch}
+  .btns{display:flex;flex-wrap:wrap;gap:12px}
+  .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;font-family:var(--text);font-weight:700;font-size:var(--label-size);letter-spacing:var(--label-track);text-transform:uppercase;text-decoration:none;border:1.5px solid var(--forest);color:var(--forest)}
+  .btn.primary{background:var(--forest);color:#fff}
+  .btn.lime{background:var(--lime);border-color:var(--lime);color:var(--charcoal)}
+  .accent{color:var(--vermilion)}
+
+  .f1 .h1,.f1 .h2{font-family:"Rammetto One",serif}
+  .f1 .h1{font-size:clamp(26px,3.3vw,42px)} .f1 .h2{font-size:clamp(20px,2.2vw,27px)}
+  .f2 .h1,.f2 .h2{font-family:Chango,serif}
+  .f2 .h1{font-size:clamp(25px,3.1vw,40px)} .f2 .h2{font-size:clamp(19px,2.1vw,26px)}
+  .f3 .h1,.f3 .h2{font-family:Barrio,serif;letter-spacing:.01em}
+  .f3 .h1{font-size:clamp(34px,4.6vw,58px)} .f3 .h2{font-size:clamp(26px,3vw,36px)}
+  .f4 .h1,.f4 .h2{font-family:"Londrina Solid",sans-serif;font-weight:900;letter-spacing:.01em}
+  .f4 .h1{font-size:clamp(40px,5.4vw,70px);line-height:1} .f4 .h2{font-size:clamp(30px,3.4vw,42px);line-height:1.02}
+  .f5 .h1,.f5 .h2{font-family:Ranchers,sans-serif;letter-spacing:.02em}
+  .f5 .h1{font-size:clamp(40px,5.4vw,70px);line-height:1} .f5 .h2{font-size:clamp(30px,3.4vw,42px);line-height:1.02}
+  .f6 .h1,.f6 .h2{font-family:Caprasimo,serif;text-transform:none;letter-spacing:-.005em}
+  .f6 .h1{font-size:clamp(32px,4.2vw,54px)} .f6 .h2{font-size:clamp(24px,2.8vw,34px)}
+
+  table{border-collapse:collapse;width:100%;background:var(--bone);border-radius:6px;overflow:hidden;font-size:14px}
+  th,td{text-align:left;padding:12px 14px;vertical-align:top;border-bottom:1px solid var(--mist)}
+  th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;background:var(--forest);color:#fff}
+  td:first-child{white-space:nowrap;font-weight:600}
+  a{color:var(--forest)}
+  .foot{padding:8px 0 48px;font-size:13px}
+  @media (max-width:760px){.card{grid-template-columns:1fr}.light,.dark{padding:32px 22px}td:first-child{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="wrap intro">
+  <h1>Greenhouse · font options, round 2</h1>
+  <p>Direction: like Peace Flag. Hand-cut, vintage display lettering for headings, with a quiet text font underneath for everything that has to be read.</p>
+</div>
+
+<div class="wrap">
+  <h2 class="sec">A · Wabi Sabi Type Shop shortlist (paid)</h2>
+  <p class="sec-note">These can’t be previewed on Greenhouse content without buying them, so each links to the foundry’s own specimen. Every font in their catalog is display-only, so any of these still needs a text font from part B’s switcher.</p>
+  <table>
+    <tr><th>Font</th><th>What it is</th><th>Where it would work on the site</th></tr>
+    <tr><td><a href="https://wabisabitypeshop.com/products/peace-flag">Peace Flag</a></td><td>Very wide, heavy, wavy caps</td><td>Two or three words at a time. Too wide for full headlines on a phone.</td></tr>
+    <tr><td><a href="https://wabisabitypeshop.com/products/source-material">Source Material</a></td><td>Tall, narrow, hand-painted sign caps</td><td>The best fit for full headlines. Narrow letters mean long lines fit, and it has the same hand-made feel.</td></tr>
+    <tr><td><a href="https://wabisabitypeshop.com/products/rio-grande">Rio Grande</a></td><td>Wide, flared caps, steadier than Peace Flag</td><td>Section titles. Same family resemblance as Peace Flag but easier to read.</td></tr>
+    <tr><td><a href="https://wabisabitypeshop.com/products/juniper">Juniper</a></td><td>Wide, rounded caps in a lighter weight</td><td>Friendlier and less loud. Would suit the hair and academy pages as well as tattoo.</td></tr>
+    <tr><td><a href="https://wabisabitypeshop.com/products/herba-buena">Herba Buena</a></td><td>Brushy upper and lowercase</td><td>Closest to the hand-drawn Greenhouse wordmark. Good for a single line like a pull quote.</td></tr>
+    <tr><td><a href="https://wabisabitypeshop.com/products/long-view">Long View</a></td><td>Light, widely spaced caps</td><td>Small labels above headings, paired with one of the heavier ones.</td></tr>
+  </table>
+
+  <h2 class="sec">B · Free fonts in the same spirit, on Greenhouse content</h2>
+  <p class="sec-note">Open-license Google Fonts, so they can go on the public site today. None is a copy of Peace Flag; they’re the nearest free relatives. Use the switcher to change the text font under all six.</p>
+</div>
+
+<div class="wrap toggle" role="group" aria-label="Text font">
+  <span>Text font:</span>
+  <button type="button" data-t="" aria-pressed="true">Karla (plain, warm)</button>
+  <button type="button" data-t="t-courier" aria-pressed="false">Courier Prime (typewriter)</button>
+  <button type="button" data-t="t-garamond" aria-pressed="false">EB Garamond (old-style serif)</button>
+</div>
+
+<div class="wrap" id="cards"></div>
+<div class="wrap foot">Brand colors only. Buttons and labels follow the site’s current sizes.</div>
+
+<script>
+const opts=[
+ ["f1","1 · Rammetto One","Wide, heavy and a little wonky. The nearest free match to Peace Flag."],
+ ["f2","2 · Chango","Wide, fat and rounder. Friendlier than Rammetto."],
+ ["f3","3 · Barrio","Hand-cut and uneven, like a block print. The most “imperfect” of the six."],
+ ["f4","4 · Londrina Solid","Narrow hand-painted sign caps. A free cousin of Source Material."],
+ ["f5","5 · Ranchers","Narrow 1950s hand-lettering. Fits long headlines."],
+ ["f6","6 · Caprasimo","Fat, soft retro serif with lowercase. The only one here that reads well in sentence case."]
+];
+const cards=document.getElementById('cards');
+for(const [c,name,note] of opts){
+  cards.insertAdjacentHTML('beforeend',`
+<section class="opt ${c}">
+  <div class="meta"><b>${name}</b><span>${note}</span></div>
+  <div class="card">
+    <div class="light">
+      <p class="label">15 Zillicoa St · Montford · Asheville</p>
+      <h3 class="h1">Tattoo, hair and art in a little Asheville <span class="accent">greenhouse.</span></h3>
+      <p class="body">Hair and tattoo artists each keep their own calendar, so you book straight with the person you want.</p>
+      <div class="btns"><a class="btn primary" href="#">Book with Dre</a><a class="btn" href="#">See Chuck’s work</a></div>
+    </div>
+    <div class="dark">
+      <p class="label">Tattoo</p>
+      <h4 class="h2">Questions first, or not sure who fits?</h4>
+      <p class="body">A $100 deposit holds your spot and comes off the price. Cancel at least 24 hours ahead to get it back. Text (828) 606-9873.</p>
+      <div class="btns"><a class="btn lime" href="#">Text the shop</a></div>
+    </div>
+  </div>
+</section>`);
+}
+document.querySelectorAll('.toggle button').forEach(b=>b.addEventListener('click',()=>{
+  document.body.className=b.dataset.t;
+  document.querySelectorAll('.toggle button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+}));
+document.querySelectorAll('a[href="#"]').forEach(a=>a.addEventListener('click',e=>e.preventDefault()));
+</script>
+</body>
+</html>
